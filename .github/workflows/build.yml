@@ -21,7 +21,7 @@ jobs:
       # The README's guide pictures, drawn from the real views with sample data.
       - name: Render the guide pictures
         run: EucLink.app/Contents/MacOS/EucLink --render-docs rendered
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: guide-pictures
           path: rendered
