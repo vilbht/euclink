@@ -6,6 +6,13 @@ All notable changes to EucLink are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- When EucLink was built with an older SDK, macOS told it an older version number, so on
+  macOS 27.3 it still said Accessibility instead of System & App Protection Override. EucLink
+  now reads the version from the kernel, which is not adjusted. General shows the macOS
+  version EucLink sees.
+
 ## [0.6.0] - 2026-11-23
 
 ### Added

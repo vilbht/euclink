@@ -743,7 +743,8 @@ struct GeneralPage: View {
                 HStack(spacing: 14) {
                     AppMark(size: 48)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("EucLink \(state.version)").font(.system(size: 14, weight: .semibold))
+                        Text("EucLink \(state.version) on macOS \(realMacOSVersion().major).\(realMacOSVersion().minor)")
+                            .font(.system(size: 14, weight: .semibold))
                         Text("Turn a Bluetooth button into a key for your Mac. MIT licensed.")
                             .font(.system(size: 12)).foregroundStyle(.secondary)
                     }

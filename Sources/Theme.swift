@@ -686,8 +686,26 @@ struct AppDragSource: NSViewRepresentable {
 
 /// From macOS 27.3 the permission to press keys in other apps is granted in Privacy &
 /// Security > System & App Protection Override. Earlier versions call it Accessibility.
-let keysPermissionMoved: Bool = ProcessInfo.processInfo.isOperatingSystemAtLeast(
-    OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0))
+let keysPermissionMoved: Bool = {
+    let v = realMacOSVersion()
+    return v.major > 27 || (v.major == 27 && v.minor >= 3)
+}()
+
+/// The macOS version the Mac actually runs. ProcessInfo can report an older number to an
+/// app built with an older SDK, for compatibility, which would keep the old names on a
+/// newer Mac. The kernel's own product version is not adjusted that way.
+func realMacOSVersion() -> (major: Int, minor: Int) {
+    var size = 0
+    if sysctlbyname("kern.osproductversion", nil, &size, nil, 0) == 0, size > 0 {
+        var buffer = [CChar](repeating: 0, count: size)
+        if sysctlbyname("kern.osproductversion", &buffer, &size, nil, 0) == 0 {
+            let parts = String(cString: buffer).split(separator: ".").compactMap { Int($0) }
+            if let major = parts.first { return (major, parts.count > 1 ? parts[1] : 0) }
+        }
+    }
+    let v = ProcessInfo.processInfo.operatingSystemVersion
+    return (v.majorVersion, v.minorVersion)
+}
 
 /// The pane's full name, as System Settings shows it.
 let keysPermissionName = keysPermissionMoved ? "System & App Protection Override" : "Accessibility"
