@@ -32,19 +32,53 @@ extension ActionKind {
 
 /// Starting points the guide offers. Each one is an action kind with sensible settings.
 enum Preset: CaseIterable, Identifiable {
-    case handy, pushToTalk, toggleDictation, summonApp, shortcut, other
+    case handy, spokenly, wisprFlow, superwhisper, granola
+    case pushToTalk, toggleDictation, summonApp, shortcut, other
     var id: Self { self }
 
-    /// Handy, if installed. Its own command starts and stops recording, so this preset needs
-    /// no permission to press keys.
+    /// Handy, if installed. Its own command starts and stops recording.
     static let handyApp: String? = ["/Applications/Handy.app", NSHomeDirectory() + "/Applications/Handy.app"]
         .first { FileManager.default.fileExists(atPath: $0 + "/Contents/MacOS/handy") }
     static var handyCommand: String {
         "'\((handyApp ?? "/Applications/Handy.app"))/Contents/MacOS/handy' --toggle-transcription"
     }
 
-    /// The presets to offer: Handy only when it is installed.
-    static var available: [Preset] { allCases.filter { $0 != .handy || handyApp != nil } }
+    /// Presets that start an app through its own command or link. They need no permission to
+    /// press keys, on any macOS version.
+    var isAppPreset: Bool { appAction != nil }
+
+    /// The action for an app preset. Two links separated by | alternate on each press.
+    var appAction: Action? {
+        switch self {
+        case .handy: return Action(kind: .shell, value: Preset.handyCommand)
+        case .spokenly: return Action(kind: .url, value: "spokenly://toggle")
+        case .wisprFlow: return Action(kind: .url, value: "wispr-flow://start-hands-free | wispr-flow://stop-hands-free")
+        case .superwhisper: return Action(kind: .url, value: "superwhisper://record")
+        case .granola: return Action(kind: .url, value: "granola://new-document")
+        default: return nil
+        }
+    }
+
+    /// True when the app is installed: Handy by its command, the others by an app that
+    /// registers their link.
+    var installed: Bool {
+        switch self {
+        case .handy: return Preset.handyApp != nil
+        case .spokenly: return Preset.handles("spokenly")
+        case .wisprFlow: return Preset.handles("wispr-flow")
+        case .superwhisper: return Preset.handles("superwhisper")
+        case .granola: return Preset.handles("granola")
+        default: return true
+        }
+    }
+
+    private static func handles(_ scheme: String) -> Bool {
+        guard let u = URL(string: scheme + "://") else { return false }
+        return NSWorkspace.shared.urlForApplication(toOpen: u) != nil
+    }
+
+    /// The presets to offer: app presets only when their app is installed.
+    static var available: [Preset] { allCases.filter { $0.installed } }
 
     /// True for presets that press keys, which needs a permission (see keysAllowed).
     var pressesKeys: Bool { self == .pushToTalk || self == .toggleDictation }
@@ -52,6 +86,10 @@ enum Preset: CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .handy: return "Handy"
+        case .spokenly: return "Spokenly"
+        case .wisprFlow: return "Wispr Flow"
+        case .superwhisper: return "Superwhisper"
+        case .granola: return "Granola"
         case .pushToTalk: return "Push-to-talk dictation"
         case .toggleDictation: return "Tap to start and stop"
         case .summonApp: return "Summon an app"
@@ -61,7 +99,11 @@ enum Preset: CaseIterable, Identifiable {
     }
     var detail: String {
         switch self {
-        case .handy: return "Tap to start and stop. Runs Handy's own command, so EucLink needs no permission to press keys."
+        case .handy: return "Tap to start and stop, through Handy's own command. No key permission needed."
+        case .spokenly: return "Tap to start and stop, through Spokenly's own link. No key permission needed."
+        case .wisprFlow: return "Tap to start hands-free dictation, tap again to stop, through Wispr Flow's links. Not officially documented yet."
+        case .superwhisper: return "Tap to start recording, through Superwhisper's link. Not officially documented yet."
+        case .granola: return "Tap to start a new Granola note, through Granola's own link."
         case .pushToTalk: return "Hold the button to talk, by pressing the dictation app's shortcut." + keysNote
         case .toggleDictation: return "Tap to start, tap to stop, by pressing the dictation app's shortcut." + keysNote
         case .summonApp: return "Bring a chat app forward. Press again to hide it."
@@ -71,7 +113,8 @@ enum Preset: CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
-        case .handy: return "mic.circle.fill"
+        case .handy, .spokenly, .wisprFlow, .superwhisper: return "mic.circle.fill"
+        case .granola: return "note.text"
         case .pushToTalk: return "mic.fill"
         case .toggleDictation: return "waveform"
         case .summonApp: return "macwindow"
@@ -80,27 +123,29 @@ enum Preset: CaseIterable, Identifiable {
         }
     }
     func matches(_ a: Action) -> Bool {
+        if let mine = appAction { return a.kind == mine.kind && a.value == mine.value }
         switch self {
-        case .handy: return a.kind == .shell && a.value == Preset.handyCommand
         case .pushToTalk: return a.kind == .keystroke && a.hold
         case .toggleDictation: return a.kind == .keystroke && !a.hold
         case .summonApp: return a.kind == .toggleApp || a.kind == .openApp
         case .shortcut: return a.kind == .shortcut
-        case .other: return a.kind == .url || (a.kind == .shell && a.value != Preset.handyCommand)
+        case .other:
+            return (a.kind == .url || a.kind == .shell) && !Preset.allCases.contains { $0.isAppPreset && $0.matches(a) }
+        default: return false
         }
     }
     /// Applies the preset, keeping a recorded keystroke when switching between the two
     /// keystroke presets.
     func apply(to a: Action) -> Action {
+        if let mine = appAction { return mine }
         switch self {
-        case .handy: return Action(kind: .shell, value: Preset.handyCommand)
         case .pushToTalk, .toggleDictation:
             var k = a.kind == .keystroke ? a : Action(kind: .keystroke)
             k.hold = self == .pushToTalk
             return k
         case .summonApp: return a.kind == .toggleApp ? a : Action(kind: .toggleApp)
         case .shortcut: return a.kind == .shortcut ? a : Action(kind: .shortcut)
-        case .other: return ((a.kind == .url || a.kind == .shell) && !Preset.handy.matches(a)) ? a : Action(kind: .url, value: "https://")
+        default: return Preset.other.matches(a) ? a : Action(kind: .url, value: "https://")
         }
     }
 }
@@ -158,7 +203,7 @@ struct ActionEditor: View {
             case .shortcut: ShortcutEditor(action: $action)
             case .url:
                 TextActionEditor(action: $action, label: "URL", placeholder: "https://claude.ai/new",
-                                 help: "Any link works, including app links such as shortcuts:// or raycast://.")
+                                 help: "Any link works, including app links such as shortcuts:// or raycast://. App links open in the background, so the app you are typing in stays in front. Two links separated by | take turns on each press.")
             case .shell:
                 TextActionEditor(action: $action, label: "Command", placeholder: "open -a Notes",
                                  help: "Runs with /bin/sh. A failure shows up under Activity.")

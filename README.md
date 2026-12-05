@@ -261,11 +261,22 @@ macOS offers no narrower switch.
 So EucLink asks for it only if you choose a keystroke action, and says what it grants first.
 Actions that don't press keys need nothing extra:
 
-- **Handy preset.** Runs Handy's own start-and-stop command. Offered when Handy is installed.
+- **App presets.** Offered in step 6 for each of these apps that is installed:
+
+  | App | How EucLink starts it | Status |
+  |---|---|---|
+  | Handy | Its command `handy --toggle-transcription` | Documented, tested |
+  | Spokenly | Its link `spokenly://toggle` | Documented, not yet tested |
+  | Wispr Flow | Its links `wispr-flow://start-hands-free` and `wispr-flow://stop-hands-free`, in turn | Not officially documented |
+  | Superwhisper | Its link `superwhisper://record` | Not officially documented |
+  | Granola | Its link `granola://new-document`, which starts a new note | Documented |
+
 - **Command, Shortcut, App and Link** actions.
 
-The Handy preset needs a recent Handy with the `--toggle-transcription` command. Handy still
-needs its own permissions to paste the text it hears; that is Handy's setting, not EucLink's.
+App links open in the background, so the text lands in the app you were typing in. Dictation
+apps still need their own permissions to paste what they hear; that is the app's setting, not
+EucLink's. If a preset does nothing, please file a
+[button report](../../issues/new?template=button_report.yml) saying which app and version.
 
 EucLink never asks for screen recording, the microphone, the camera or full disk access. It
 goes online for one thing only, an optional update check that is off by default. See

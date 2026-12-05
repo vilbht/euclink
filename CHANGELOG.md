@@ -10,8 +10,17 @@ All notable changes to EucLink are listed here. The format follows
 
 ### Added
 
-- A Handy preset, offered first when Handy is installed. It runs Handy's own
-  start-and-stop command, so EucLink needs no permission to press keys at all.
+- App presets that need no permission to press keys, each offered only when the app is
+  installed: Handy (its start-and-stop command), Spokenly (spokenly://toggle), Wispr Flow
+  (its start and stop links, in turn), Superwhisper (superwhisper://record) and Granola
+  (granola://new-document). The Wispr Flow and Superwhisper links are not officially
+  documented.
+- A link action can hold two links separated by |, which take turns on each press.
+
+### Changed
+
+- App links, such as a dictation app's start link, now open in the background, so the
+  text lands in the app you were typing in. Web links still bring the browser forward.
 
 ### Changed
 

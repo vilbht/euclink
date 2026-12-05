@@ -350,7 +350,7 @@ struct GuideStepView: View {
             VStack(alignment: .leading, spacing: 14) {
             if keysPermissionMoved {
                 Callout(symbol: "exclamationmark.shield.fill",
-                        text: "On macOS 27.3, an app can only press keys if you allow System & App Protection Override. macOS will list what that grants, which is far more than EucLink uses: access to your data, websites you are signed in to, and what you type. EucLink only presses your shortcut, and only when you press the button. If you would rather not allow it, click Back and choose an action that does not press keys\(Preset.handyApp != nil ? ", such as Handy" : "").",
+                        text: "On macOS 27.3, an app can only press keys if you allow System & App Protection Override. macOS will list what that grants, which is far more than EucLink uses: access to your data, websites you are signed in to, and what you type. EucLink only presses your shortcut, and only when you press the button. If you would rather not allow it, click Back and choose an action that does not press keys\(Preset.available.first(where: { $0.isAppPreset }).map { ", such as \($0.title)" } ?? "").",
                         color: Brand.warn)
             }
             PermissionStep(
@@ -542,9 +542,11 @@ struct GuideStepView: View {
                     PresetCard(preset: p, selected: p.matches(action)) { action = p.apply(to: action) }
                 }
             }
-            if Preset.handy.matches(action) {
+            if let app = Preset.allCases.first(where: { $0.isAppPreset && $0.matches(action) }) {
                 Callout(symbol: "checkmark.circle.fill",
-                        text: "EucLink will run Handy's own start-and-stop command. In Handy's settings, nothing else is needed. If a tap does nothing, update Handy: older versions lack this command.",
+                        text: app == .handy
+                            ? "EucLink will run Handy's own start-and-stop command, so it needs no permission to press keys. If a tap does nothing, update Handy: older versions lack this command."
+                            : "EucLink will open \(app.title)'s own link in the background, so it needs no permission to press keys and the app you are typing in stays in front. If a tap does nothing, tell us in a button report.",
                         color: Brand.good)
             } else if action.kind != .none {
                 Card {

@@ -183,6 +183,8 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     private(set) var grab: GrabState = .idle
     private var pressed = Set<Trigger>()
     private var lastFire: [UUID: Date] = [:]
+    /// For link actions with a start and a stop link: which one runs next, by action.
+    private var linkTurns: [String: Int] = [:]
     /// Hold-mode keystrokes whose key-up is still owed, by trigger.
     private var heldKeys: [Trigger: Action] = [:]
     /// One gesture recognizer per button, and the timer each one asked for.
@@ -885,8 +887,18 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
             postKey(a, down: false)
             return nil
         case .url:
-            guard let u = URL(string: a.value), u.scheme != nil else { return "not a valid URL" }
-            NSWorkspace.shared.open(u)
+            // Two links separated by | take turns, for apps with separate start and stop links.
+            let links = a.value.components(separatedBy: "|")
+                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            guard !links.isEmpty else { return "not a valid URL" }
+            let turn = links.count > 1 ? linkTurns[a.value, default: 0] % links.count : 0
+            guard let u = URL(string: links[turn]), let scheme = u.scheme?.lowercased() else { return "not a valid URL" }
+            linkTurns[a.value] = turn + 1
+            // A web link brings the browser forward. An app link, such as a dictation app's
+            // start link, opens in the background so the text lands where you were typing.
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = scheme == "http" || scheme == "https"
+            NSWorkspace.shared.open(u, configuration: config) { _, _ in }
             return nil
         case .shell:
             return shell("/bin/sh", ["-c", a.value])
