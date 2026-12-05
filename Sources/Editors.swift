@@ -32,10 +32,26 @@ extension ActionKind {
 
 /// Starting points the guide offers. Each one is an action kind with sensible settings.
 enum Preset: CaseIterable, Identifiable {
-    case pushToTalk, toggleDictation, summonApp, shortcut, other
+    case handy, pushToTalk, toggleDictation, summonApp, shortcut, other
     var id: Self { self }
+
+    /// Handy, if installed. Its own command starts and stops recording, so this preset needs
+    /// no permission to press keys.
+    static let handyApp: String? = ["/Applications/Handy.app", NSHomeDirectory() + "/Applications/Handy.app"]
+        .first { FileManager.default.fileExists(atPath: $0 + "/Contents/MacOS/handy") }
+    static var handyCommand: String {
+        "'\((handyApp ?? "/Applications/Handy.app"))/Contents/MacOS/handy' --toggle-transcription"
+    }
+
+    /// The presets to offer: Handy only when it is installed.
+    static var available: [Preset] { allCases.filter { $0 != .handy || handyApp != nil } }
+
+    /// True for presets that press keys, which needs a permission (see keysAllowed).
+    var pressesKeys: Bool { self == .pushToTalk || self == .toggleDictation }
+
     var title: String {
         switch self {
+        case .handy: return "Handy"
         case .pushToTalk: return "Push-to-talk dictation"
         case .toggleDictation: return "Tap to start and stop"
         case .summonApp: return "Summon an app"
@@ -45,8 +61,9 @@ enum Preset: CaseIterable, Identifiable {
     }
     var detail: String {
         switch self {
-        case .pushToTalk: return "Hold the button to talk. For Handy, Superwhisper, Wispr Flow and similar apps."
-        case .toggleDictation: return "Tap once to start dictation, tap again to stop."
+        case .handy: return "Tap to start and stop. Runs Handy's own command, so EucLink needs no permission to press keys."
+        case .pushToTalk: return "Hold the button to talk, by pressing the dictation app's shortcut." + keysNote
+        case .toggleDictation: return "Tap to start, tap to stop, by pressing the dictation app's shortcut." + keysNote
         case .summonApp: return "Bring a chat app forward. Press again to hide it."
         case .shortcut: return "Anything the Shortcuts app can do, with no code."
         case .other: return "Open a URL or run a shell command."
@@ -54,6 +71,7 @@ enum Preset: CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
+        case .handy: return "mic.circle.fill"
         case .pushToTalk: return "mic.fill"
         case .toggleDictation: return "waveform"
         case .summonApp: return "macwindow"
@@ -63,24 +81,26 @@ enum Preset: CaseIterable, Identifiable {
     }
     func matches(_ a: Action) -> Bool {
         switch self {
+        case .handy: return a.kind == .shell && a.value == Preset.handyCommand
         case .pushToTalk: return a.kind == .keystroke && a.hold
         case .toggleDictation: return a.kind == .keystroke && !a.hold
         case .summonApp: return a.kind == .toggleApp || a.kind == .openApp
         case .shortcut: return a.kind == .shortcut
-        case .other: return a.kind == .url || a.kind == .shell
+        case .other: return a.kind == .url || (a.kind == .shell && a.value != Preset.handyCommand)
         }
     }
     /// Applies the preset, keeping a recorded keystroke when switching between the two
     /// keystroke presets.
     func apply(to a: Action) -> Action {
         switch self {
+        case .handy: return Action(kind: .shell, value: Preset.handyCommand)
         case .pushToTalk, .toggleDictation:
             var k = a.kind == .keystroke ? a : Action(kind: .keystroke)
             k.hold = self == .pushToTalk
             return k
         case .summonApp: return a.kind == .toggleApp ? a : Action(kind: .toggleApp)
         case .shortcut: return a.kind == .shortcut ? a : Action(kind: .shortcut)
-        case .other: return (a.kind == .url || a.kind == .shell) ? a : Action(kind: .url, value: "https://")
+        case .other: return ((a.kind == .url || a.kind == .shell) && !Preset.handy.matches(a)) ? a : Action(kind: .url, value: "https://")
         }
     }
 }
@@ -386,3 +406,7 @@ struct TextActionEditor: View {
         }
     }
 }
+
+/// Added to the keystroke presets' descriptions where pressing keys needs the all-access
+/// override.
+private let keysNote = keysPermissionMoved ? " On macOS 27.3 this needs System & App Protection Override." : ""

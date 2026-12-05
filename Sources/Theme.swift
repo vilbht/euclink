@@ -3,6 +3,7 @@
 // Every control here is drawn in SwiftUI rather than wrapping an AppKit control, so
 // the same views render into the README images with ImageRenderer.
 
+import ApplicationServices
 import SwiftUI
 
 enum Brand {
@@ -718,3 +719,16 @@ func copyAppLocation() {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(Bundle.main.bundlePath, forType: .string)
 }
+
+/// Whether macOS lets EucLink press keys in other apps. Before 27.3 that is Accessibility.
+/// From 27.3 it is the separate permission to post events, granted only through System &
+/// App Protection Override; Accessibility can read as allowed while macOS silently drops
+/// the keys, so Apple's own check for posting is used there.
+func keysAllowed() -> Bool {
+    keysPermissionMoved ? CGPreflightPostEventAccess() : AXIsProcessTrusted()
+}
+
+/// Why a key press did not happen, in words the log and the menu can show.
+let keysBlockedMessage = keysPermissionMoved
+    ? "key press blocked by macOS. Keystroke actions need System & App Protection Override on macOS 27.3; actions that don't press keys work without it"
+    : "Accessibility permission missing"

@@ -6,6 +6,22 @@ All notable changes to EucLink are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-05
+
+### Added
+
+- A Handy preset, offered first when Handy is installed. It runs Handy's own
+  start-and-stop command, so EucLink needs no permission to press keys at all.
+
+### Changed
+
+- macOS 27.3 grants the right to press keys only through System & App Protection
+  Override, which also grants access to all data. EucLink asks for it only for keystroke
+  actions, explains what it grants first, and points to actions that don't press keys.
+- EucLink checks the right to press keys with Apple's own check on 27.3, so it no longer
+  reports "allowed" while macOS drops the keys. A blocked key press shows in Activity and
+  in the menu bar.
+
 ### Fixed
 
 - When EucLink was built with an older SDK, macOS told it an older version number, so on

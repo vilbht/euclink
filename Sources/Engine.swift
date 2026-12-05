@@ -10,7 +10,8 @@
 //   4. EucLink holds the device exclusively (seized), so its key never reaches macOS.
 //      Falls back to listening, where the original key also passes through.
 //   5. At least one binding: a learned button press mapped to an action.
-//   6. Accessibility permission, when an action presses keys.
+//   6. Permission to press keys, when an action presses keys: Accessibility before macOS
+//      27.3, System & App Protection Override from 27.3.
 //
 // Karabiner-Elements is not needed. If it is installed and holds the same device,
 // the seize fails and the status says what to untick.
@@ -823,13 +824,13 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
                     ? "\(name): not run. EucLink was updated; approve this binding once under Bindings."
                     : "\(name): not run. This binding changed outside EucLink; review it under Bindings."
             } else if b.action.kind == .keystroke && b.action.hold {
-                if AXIsProcessTrusted() {
+                if keysAllowed() {
                     heldKeys[t] = b.action
                     postKey(b.action, down: true)
                     outcome = "\(name) held → key down \(b.action.value)"
                     fired = true
                 } else {
-                    outcome = "\(name): Accessibility permission missing"
+                    outcome = "\(name): \(keysBlockedMessage)"
                 }
             } else if let err = run(b.action) {
                 outcome = "\(name): \(err)"
@@ -879,9 +880,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
         case .shortcut:
             return shell("/usr/bin/shortcuts", ["run", a.value])
         case .keystroke:
-            guard AXIsProcessTrusted() else {
-                return "Accessibility permission missing"
-            }
+            guard keysAllowed() else { return keysBlockedMessage }
             postKey(a, down: true)
             postKey(a, down: false)
             return nil
@@ -953,9 +952,16 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
         return nil
     }
 
+    /// Asks for the permission to press keys: Accessibility before macOS 27.3, the
+    /// permission to post events from 27.3, which also lists EucLink in System & App
+    /// Protection Override.
     func requestAccessibility() {
-        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(opts)
+        if keysPermissionMoved {
+            _ = CGRequestPostEventAccess()
+        } else {
+            let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+            _ = AXIsProcessTrustedWithOptions(opts)
+        }
     }
 
     // MARK: refresh
@@ -1010,7 +1016,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
         s.unapproved = s.bindings.filter { !isApproved($0) }.map { $0.id }
         s.deviceApproved = deviceName == nil || trustedDeviceName != nil
         if s.deviceApproved && s.unapproved.isEmpty { seal.clearKeyWasReplaced() }
-        s.accessibility = !s.bindings.contains { $0.action.kind == .keystroke } || AXIsProcessTrusted()
+        s.accessibility = !s.bindings.contains { $0.action.kind == .keystroke } || keysAllowed()
         // The list of running programs is read only while the button cannot be held, which is
         // when Karabiner-Elements may be the reason. While EucLink holds the button it is not
         // read at all.
@@ -1143,8 +1149,10 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
             return
         }
         if !s.accessibility {
-            s.health = .warn; s.diagnosis = "Accessibility permission missing for keystrokes"
-            s.hint = "Open EucLink > Permissions and allow Accessibility."
+            s.health = .warn; s.diagnosis = "Key presses are blocked by macOS"
+            s.hint = keysPermissionMoved
+                ? "A binding presses keys, which on macOS 27.3 needs System & App Protection Override. Allow it under Permissions, or change the binding to an action that doesn't press keys."
+                : "Open EucLink > Permissions and allow Accessibility."
             return
         }
         if s.grab == .seized {

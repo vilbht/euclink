@@ -211,7 +211,7 @@ final class AppState: ObservableObject {
     }
 
     var accessibilityState: PermState {
-        AXIsProcessTrusted() ? .granted : .notDetermined
+        keysAllowed() ? .granted : .notDetermined
     }
 
     func allowBluetooth() {

@@ -249,7 +249,23 @@ only when you click its **Allow** button.
 |---|---|---|---|
 | Bluetooth | 2 | To see whether your button is connected or asleep | Always |
 | Input Monitoring | 4 | To read your button and keep its own key, often Volume Up, from reaching other apps | Always |
-| Accessibility | 7 | To press keys for you, such as fn+Space for your dictation app | Only when the button presses keys |
+| Accessibility before macOS 27.3; System & App Protection Override from 27.3 | 7 | To press keys for you, such as fn+Space for your dictation app | Only for keystroke actions |
+
+### Pressing keys on macOS 27.3
+
+macOS 27.3 moved the right to press keys in other apps out of Accessibility and into
+**System & App Protection Override**. That permission also grants access to all your data,
+websites you are signed in to, and what you type. EucLink only presses your shortcut, but
+macOS offers no narrower switch.
+
+So EucLink asks for it only if you choose a keystroke action, and says what it grants first.
+Actions that don't press keys need nothing extra:
+
+- **Handy preset.** Runs Handy's own start-and-stop command. Offered when Handy is installed.
+- **Command, Shortcut, App and Link** actions.
+
+The Handy preset needs a recent Handy with the `--toggle-transcription` command. Handy still
+needs its own permissions to paste the text it hears; that is Handy's setting, not EucLink's.
 
 EucLink never asks for screen recording, the microphone, the camera or full disk access. It
 goes online for one thing only, an optional update check that is off by default. See
@@ -357,7 +373,7 @@ For push-to-talk on such a button, press, pause briefly, then talk.
 | Symptom | Fix |
 |---|---|
 | Nothing happens after you renamed the button in Bluetooth settings | The button still reports its own name. Open **EucLink > Button** and pick its input under "EucLink can't find the input", or rename the button back. |
-| Presses show in Activity but the target app does nothing | Check that EucLink is on in **Privacy & Security > Accessibility**. Do not add EucLink to **System & App Protection Override** on macOS 27.3: that pane gives an app access to all your data, far more than EucLink needs. |
+| Presses show in Activity but the target app does nothing | A keystroke action needs the permission to press keys: **Accessibility** before macOS 27.3, **System & App Protection Override** from 27.3. The override grants an app access to all your data, so on 27.3 prefer an action that doesn't press keys, such as the Handy preset. |
 | The button fires, but the target app does nothing | The shortcut is not the app's global shortcut, or another app uses the same one. Check the target app's settings and record it again. |
 | Dot shows `GRAB` | Another app holds the button. In Karabiner-Elements > Devices, turn off Modify events for it. |
 | Dot shows `PERM`, or a step says "Turned off", after you allowed everything | The switch belongs to another copy of EucLink. Click **Reset and Try Again** in the guide, or **Reset Permissions and Relaunch** under Permissions, then allow it again. |

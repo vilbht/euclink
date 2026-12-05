@@ -347,6 +347,12 @@ struct GuideStepView: View {
                             color: Brand.good)
                 }
             } else {
+            VStack(alignment: .leading, spacing: 14) {
+            if keysPermissionMoved {
+                Callout(symbol: "exclamationmark.shield.fill",
+                        text: "On macOS 27.3, an app can only press keys if you allow System & App Protection Override. macOS will list what that grants, which is far more than EucLink uses: access to your data, websites you are signed in to, and what you type. EucLink only presses your shortcut, and only when you press the button. If you would rather not allow it, click Back and choose an action that does not press keys\(Preset.handyApp != nil ? ", such as Handy" : "").",
+                        color: Brand.warn)
+            }
             PermissionStep(
                 symbol: "accessibility", title: "Allow \(keysPermissionName)",
                 why: "macOS requires this for any app that presses keys for you\(keysPermissionMoved ? ", and warns that such apps can control your Mac" : ""). EucLink only presses \(action.value.isEmpty ? "your shortcut" : KeyCaps.split(action.value).joined(separator: " + ")), and only when you press the button.",
@@ -360,6 +366,7 @@ struct GuideStepView: View {
                 onReset: ctx.accessibilityTried && ctx.accessibility != .granted
                     ? { actions.resetPermission("Accessibility") } : nil,
                 dragToAdd: true, done: ctx.permissionsDone, index: 2)
+            }
             }
         case .test: test
         case .done: done
@@ -531,11 +538,15 @@ struct GuideStepView: View {
             StepHeader(symbol: "bolt.fill", title: "What should it do?",
                        subtitle: "Pick a starting point, then fill in the details. You can change it any time.")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(Preset.allCases) { p in
+                ForEach(Preset.available) { p in
                     PresetCard(preset: p, selected: p.matches(action)) { action = p.apply(to: action) }
                 }
             }
-            if action.kind != .none {
+            if Preset.handy.matches(action) {
+                Callout(symbol: "checkmark.circle.fill",
+                        text: "EucLink will run Handy's own start-and-stop command. In Handy's settings, nothing else is needed. If a tap does nothing, update Handy: older versions lack this command.",
+                        color: Brand.good)
+            } else if action.kind != .none {
                 Card {
                     ActionEditor(action: $action, showKinds: action.kind == .url || action.kind == .shell, showHold: false)
                 }
