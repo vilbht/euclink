@@ -23,6 +23,17 @@ All notable changes to EucLink are listed here. The format follows
 - A Clear button for Activity.
 - Each release lists SHA-256 checksums and carries a GitHub build attestation.
 
+### Fixed
+
+- On macOS 27.3 the permission to press keys moved to Privacy & Security > System & App
+  Protection Override. The guide, the Permissions page and the README now name that pane on
+  27.3 and later, and the guide opens Privacy & Security for it.
+- macOS 27.3 no longer accepts dragging EucLink into a privacy list. The permission steps now
+  lead with the + route and a Copy Location button; the drag tile stays for earlier versions.
+- Renaming the button in Bluetooth settings made EucLink lose it silently, because the button
+  still reports its old name. EucLink now notices, says so, and lets you pick the button's
+  input from those connected. The choice is sealed like the button choice.
+
 ### Changed
 
 - The shortcut recorder stops by itself after ten seconds, shows the countdown, and stops

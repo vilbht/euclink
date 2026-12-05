@@ -309,6 +309,9 @@ struct ButtonPage: View {
                             : "Your button choice changed outside EucLink, so EucLink ignores it. Choose your button again below.",
                         color: Brand.warn)
             }
+            if let name = s.deviceName, !s.otherInputs.isEmpty {
+                InputPicker(device: name, inputs: s.otherInputs) { state.monitor.setInputAlias($0) }
+            }
             Card {
                 HStack {
                     SectionTitle(text: "Paired devices")
@@ -569,7 +572,7 @@ struct PermissionsPage: View {
                               onOpen: { state.openPrivacyPane("Privacy_ListenEvent") },
                               onRelaunch: { state.relaunch() })
                 Divider()
-                PermissionRow(symbol: "accessibility", title: "Accessibility",
+                PermissionRow(symbol: "accessibility", title: keysPermissionName,
                               why: "To press keys for you. Only needed when a binding sends a keystroke.",
                               state: state.accessibilityState,
                               onAllow: { state.allowAccessibility() },

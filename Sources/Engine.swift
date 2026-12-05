@@ -76,6 +76,10 @@ struct Snapshot: Equatable {
     var paired = false
     var connected = false
     var hid: [HIDInfo] = []
+    /// When the chosen button is connected but none of its inputs match by name or address
+    /// (for example after renaming it in Bluetooth settings): the Bluetooth inputs that are
+    /// connected, by the name each reports, so the owner can say which one is the button.
+    var otherInputs: [String] = []
     var inputMonitoring = false
     var accessibility = true
     var grab: GrabState = .idle
@@ -95,7 +99,8 @@ struct Snapshot: Equatable {
         a.deviceName == b.deviceName && a.bluetoothAllowed == b.bluetoothAllowed
             && a.bluetoothAsked == b.bluetoothAsked
             && a.btPowerOn == b.btPowerOn && a.paired == b.paired
-            && a.connected == b.connected && a.hid == b.hid && a.inputMonitoring == b.inputMonitoring
+            && a.connected == b.connected && a.hid == b.hid && a.otherInputs == b.otherInputs
+            && a.inputMonitoring == b.inputMonitoring
             && a.accessibility == b.accessibility && a.grab == b.grab && a.bindings == b.bindings
             && a.unapproved == b.unapproved && a.deviceApproved == b.deviceApproved
             && a.karabinerRunning == b.karabinerRunning && a.karabinerModifies == b.karabinerModifies
@@ -218,6 +223,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
         get { defaults.string(forKey: "deviceName") }
         set {
             defaults.set(newValue, forKey: "deviceName")
+            clearInputAlias()
             if let n = newValue { seal.seal(SettingsSeal.deviceID, Data(n.utf8)) } else { seal.remove(SettingsSeal.deviceID) }
             deviceIdents = []
             hasBaseline = false
@@ -251,6 +257,32 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     }
 
     /// The chosen button's name, but only if the owner set it in the app.
+    /// The name the button's input reports, when it differs from the Bluetooth name the
+    /// owner chose, for example after a rename. Set only from the app, sealed together with
+    /// the chosen device, and cleared whenever another device is chosen.
+    private static let aliasID = "deviceAlias"
+    private func aliasSealData(_ alias: String) -> Data { Data((alias + "\u{0}" + (deviceName ?? "")).utf8) }
+
+    var trustedAlias: String? {
+        guard let a = defaults.string(forKey: "deviceAlias"), !a.isEmpty,
+              seal.isSealed(Self.aliasID, aliasSealData(a)) else { return nil }
+        return a
+    }
+
+    func setInputAlias(_ product: String) {
+        defaults.set(product, forKey: "deviceAlias")
+        seal.seal(Self.aliasID, aliasSealData(product))
+        log("\(deviceName ?? "Your button") uses the input \(product)")
+        deviceIdents = []
+        rebuildGrab()
+        refresh()
+    }
+
+    private func clearInputAlias() {
+        defaults.removeObject(forKey: "deviceAlias")
+        seal.remove(Self.aliasID)
+    }
+
     var trustedDeviceName: String? {
         guard let n = deviceName, seal.isSealed(SettingsSeal.deviceID, Data(n.utf8)) else { return nil }
         return n
@@ -394,6 +426,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
         guard prop(kIOHIDTransportKey).localizedCaseInsensitiveContains("bluetooth"),
               let name = trustedDeviceName else { return false }
         if !name.isEmpty, prop(kIOHIDProductKey).caseInsensitiveCompare(name) == .orderedSame { return true }
+        if let a = trustedAlias, prop(kIOHIDProductKey).caseInsensitiveCompare(a) == .orderedSame { return true }
         if let addr = selectedDevice()?.addressString {
             let a = hexDigits(addr), s = hexDigits(prop(kIOHIDSerialNumberKey))
             if a.count == 12 && a == s { return true }
@@ -438,6 +471,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
 
     private func matches(_ h: HIDInfo, device: IOBluetoothDevice?, name: String?) -> Bool {
         if let name = name, !name.isEmpty, h.product.caseInsensitiveCompare(name) == .orderedSame { return true }
+        if let a = trustedAlias, h.product.caseInsensitiveCompare(a) == .orderedSame { return true }
         if let addr = device?.addressString {
             let a = hexDigits(addr), s = hexDigits(h.serial)
             if a.count == 12 && a == s { return true }
@@ -945,7 +979,15 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
         let device = selectedDevice()
         s.paired = device != nil
         s.connected = device?.isConnected() ?? false
-        s.hid = hidDevices().filter { matches($0, device: device, name: s.deviceName) }
+        let inputs = hidDevices()
+        s.hid = inputs.filter { matches($0, device: device, name: s.deviceName) }
+        // Right after connecting, macOS may not have registered the input yet; only offer the
+        // list once the button has been connected for a few seconds.
+        if s.connected && s.hid.isEmpty,
+           let since = connectedSince, Date().timeIntervalSince(since) > 5 {
+            var seen = Set<String>()
+            s.otherInputs = inputs.map(\.product).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+        }
 
         // Remember the button's HID identity so the grab survives sleep. While the button is
         // connected, what it reports now replaces whatever was stored, so a stale or
@@ -1028,6 +1070,11 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
             s.health = .bad; s.diagnosis = "Button is disconnected"
             s.hint = "Press it once to wake it. If it always sleeps between presses, turn on "
                 + "“Button sleeps between presses”."
+            return
+        }
+        if s.connected && s.hid.isEmpty && !s.otherInputs.isEmpty {
+            s.health = .warn; s.diagnosis = "EucLink can't find your button's input"
+            s.hint = "Was it renamed in Bluetooth settings? Open EucLink > Button and pick its input."
             return
         }
         if s.connected && s.hid.isEmpty {

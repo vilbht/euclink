@@ -114,6 +114,7 @@ struct GuideContext {
     /// after the normal way has had its chance.
     var accessibilityTried = false
     var resetKeptInputMonitoring = false
+    var otherInputs: [String] = []
     /// Bluetooth, Input Monitoring, Accessibility: which are allowed.
     var permissionsDone: [Bool] {
         [bluetooth == .granted, inputMonitoring == .granted, accessibility == .granted]
@@ -139,6 +140,7 @@ struct GuideActions {
     var learnAgain: () -> Void = {}
     var setLaunchAtLogin: (Bool) -> Void = { _ in }
     var setChecksForUpdates: (Bool) -> Void = { _ in }
+    var chooseInput: (String) -> Void = { _ in }
 }
 
 @MainActor
@@ -244,7 +246,10 @@ final class AppState: ObservableObject {
     }
 
     func openPrivacyPane(_ anchor: String) {
-        if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") {
+        // From macOS 27.3 the keys permission lives in a pane whose link EucLink does not
+        // know, so it opens Privacy & Security itself and the guide names the row to click.
+        let target = keysPermissionMoved && anchor == "Privacy_Accessibility" ? "" : "?\(anchor)"
+        if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security\(target)") {
             NSWorkspace.shared.open(u)
         }
     }
@@ -526,6 +531,7 @@ final class AppState: ObservableObject {
         c.selectedDevice = s.deviceName
         c.connected = s.connected
         c.registered = !s.hid.isEmpty
+        c.otherInputs = s.otherInputs
         c.inputMonitoring = inputMonitoringState
         c.grab = s.grab
         c.karabinerHolds = s.karabinerModifies
@@ -561,7 +567,8 @@ final class AppState: ObservableObject {
             resetPermission: { [weak self] s in self?.resetPermissionAndRelaunch([s]) },
             learnAgain: { [weak self] in self?.startGuideLearning() },
             setLaunchAtLogin: { [weak self] on in self?.setLaunchAtLogin(on) },
-            setChecksForUpdates: { [weak self] on in self?.updates.checksAtLaunch = on })
+            setChecksForUpdates: { [weak self] on in self?.updates.checksAtLaunch = on },
+            chooseInput: { [weak self] name in self?.monitor.setInputAlias(name) })
     }
 
     func canContinue(_ c: GuideContext) -> Bool {
@@ -666,7 +673,7 @@ final class AppState: ObservableObject {
                 self?.editingID = id
             })
         }
-        if !s.accessibility { return ("Allow Accessibility", { [weak self] in self?.allowAccessibility() }) }
+        if !s.accessibility { return ("Allow \(keysPermissionShort)", { [weak self] in self?.allowAccessibility() }) }
         return nil
     }
 }

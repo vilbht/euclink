@@ -100,7 +100,7 @@ struct GuideFrame: View {
         case .action: return ("Continue", canContinue, onNext)
         case .accessibility:
             if !ctx.needsAccessibility { return ("Continue", true, onNext) }
-            return permission(ctx.accessibility, "Allow Accessibility", actions.allowAccessibility)
+            return permission(ctx.accessibility, "Allow \(keysPermissionShort)", actions.allowAccessibility)
         case .test: return (ctx.testPassed ? "Continue" : "Skip Test", true, onNext)
         case .done: return ("Open EucLink", true, onFinish)
         }
@@ -257,8 +257,14 @@ struct PermissionStep: View {
             // point to it in every state.
             if dragToAdd && state != .granted {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("NOT IN THE LIST? DRAG EUCLINK IN, OR CLICK + AND CHOOSE IT FROM APPLICATIONS")
+                    Text("NOT IN THE LIST? ADD IT WITH +")
                         .font(.system(size: 10, weight: .bold)).tracking(0.6).foregroundStyle(.secondary)
+                    HStack(alignment: .center, spacing: 12) {
+                        Text("Click + below the list, press ⌘⇧G, paste EucLink's location, press Return, then click Open. On some macOS versions you can also drag the icon below into the list.")
+                            .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        CopyLocationButton()
+                    }
                     HStack(alignment: .center, spacing: 10) {
                         DragAppTile()
                         Image(systemName: "arrow.right")
@@ -315,7 +321,7 @@ struct GuideStepView: View {
                     why: "This lets EucLink read your button directly and keep its own key, such as Volume Up, from reaching other apps. EucLink only opens the button you chose.",
                     pane: "Input Monitoring", anchor: "Privacy_ListenEvent",
                     instructions: ["Click Allow Input Monitoring at the bottom of this window. Privacy & Security > Input Monitoring opens.",
-                                   "Find EucLink in the list. Not there? Drag the EucLink icon below into the list.",
+                                   "Find EucLink in the list. Not there? Click + below the list and add it (see below).",
                                    "Turn EucLink on, then click Restart EucLink at the bottom of this window."],
                     state: ctx.inputMonitoring, actions: actions, onAllow: actions.allowInputMonitoring,
                     onReset: ctx.inputMonitoring == .denied ? { actions.resetPermission("ListenEvent") } : nil,
@@ -334,7 +340,7 @@ struct GuideStepView: View {
         case .accessibility:
             if !ctx.needsAccessibility {
                 VStack(alignment: .leading, spacing: 18) {
-                    StepHeader(symbol: "accessibility", title: "Accessibility",
+                    StepHeader(symbol: "accessibility", title: keysPermissionName,
                                subtitle: "Only needed when the button presses keys for you.")
                     Callout(symbol: "checkmark.circle.fill",
                             text: "Your action does not press keys, so EucLink does not need this permission. Continue.",
@@ -342,11 +348,13 @@ struct GuideStepView: View {
                 }
             } else {
             PermissionStep(
-                symbol: "accessibility", title: "Allow Accessibility",
-                why: "macOS requires this for any app that presses keys for you. EucLink only presses \(action.value.isEmpty ? "your shortcut" : KeyCaps.split(action.value).joined(separator: " + ")), and only when you press the button.",
-                pane: "Accessibility", anchor: "Privacy_Accessibility",
-                instructions: ["Click Allow Accessibility at the bottom of this window. Privacy & Security > Accessibility opens.",
-                               "Find EucLink in the list. Not there? Drag the EucLink icon below into the list.",
+                symbol: "accessibility", title: "Allow \(keysPermissionName)",
+                why: "macOS requires this for any app that presses keys for you\(keysPermissionMoved ? ", and warns that such apps can control your Mac" : ""). EucLink only presses \(action.value.isEmpty ? "your shortcut" : KeyCaps.split(action.value).joined(separator: " + ")), and only when you press the button.",
+                pane: keysPermissionName, anchor: "Privacy_Accessibility",
+                instructions: [keysPermissionMoved
+                                ? "Click Allow \(keysPermissionShort) at the bottom of this window. Privacy & Security opens; click System & App Protection Override."
+                                : "Click Allow Accessibility at the bottom of this window. Privacy & Security > Accessibility opens.",
+                               "Find EucLink in the list. Not there? Click + below the list and add it (see below).",
                                "Turn EucLink on. This one works without a relaunch."],
                 state: ctx.accessibility, actions: actions, onAllow: actions.allowAccessibility,
                 onReset: ctx.accessibilityTried && ctx.accessibility != .granted
@@ -459,7 +467,9 @@ struct GuideStepView: View {
                 }
             }
             if let name = ctx.selectedDevice {
-                if ctx.connected {
+                if ctx.connected && !ctx.otherInputs.isEmpty {
+                    InputPicker(device: name, inputs: ctx.otherInputs, choose: actions.chooseInput)
+                } else if ctx.connected {
                     Callout(symbol: "checkmark.circle.fill", text: "\(name) is connected.", color: Brand.good)
                 } else {
                     Callout(symbol: "moon.zzz.fill",
@@ -597,5 +607,45 @@ struct GuideStepView: View {
             .frame(width: 32, alignment: .leading)
             Text(text).font(.system(size: 12))
         }
+    }
+}
+
+/// Copies EucLink's location for the + route, and says so for a moment.
+struct CopyLocationButton: View {
+    @State private var copied = false
+    var body: some View {
+        Button(copied ? "Copied" : "Copy Location") {
+            copyAppLocation()
+            copied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .help(Bundle.main.bundlePath)
+    }
+}
+
+/// Shown when the chosen button is connected but EucLink cannot match its input, usually
+/// because the button was renamed in Bluetooth settings. The owner picks the input; the
+/// choice is sealed like the button choice itself.
+struct InputPicker: View {
+    let device: String
+    let inputs: [String]
+    let choose: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("EucLink can't find the input for \(device)", systemImage: "questionmark.circle.fill")
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Brand.warn)
+            Text("Did you rename it in Bluetooth settings? The button still reports its own name. Pick it below. Choose your button, not a keyboard or mouse.")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                ForEach(inputs, id: \.self) { name in
+                    Button(name) { choose(name) }.buttonStyle(SecondaryButtonStyle())
+                }
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Brand.warn.opacity(0.1)))
     }
 }

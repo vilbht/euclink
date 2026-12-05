@@ -249,7 +249,7 @@ only when you click its **Allow** button.
 |---|---|---|---|
 | Bluetooth | 2 | To see whether your button is connected or asleep | Always |
 | Input Monitoring | 4 | To read your button and keep its own key, often Volume Up, from reaching other apps | Always |
-| Accessibility | 7 | To press keys for you, such as fn+Space for your dictation app | Only when the button presses keys |
+| Accessibility, called System & App Protection Override from macOS 27.3 | 7 | To press keys for you, such as fn+Space for your dictation app | Only when the button presses keys |
 
 EucLink never asks for screen recording, the microphone, the camera or full disk access. It
 goes online for one thing only, an optional update check that is off by default. See
@@ -263,16 +263,18 @@ a switch or click **+** in Privacy & Security. If any other password prompt name
 ### If EucLink is not in the list
 
 macOS does not always add EucLink to the Input Monitoring or Accessibility list by itself.
-Drag it in:
+Add it with **+**:
+
+1. Click **Copy Location** in the guide.
+2. Click **+** below the list in System Settings and confirm with your password or Touch ID.
+3. Press **Cmd+Shift+G**, paste, press **Return**, then click **Open**.
+4. Turn EucLink on.
+
+On some macOS versions you can drag the dashed EucLink icon from the guide into the list
+instead. macOS 27.3 no longer accepts that drag:
 
 <p align="center"><img src="docs/images/drag-to-add.gif" width="560" alt="Animation: a hand cursor drags the EucLink icon from the guide into the Input Monitoring list in System Settings, then turns its switch on"></p>
 
-1. Keep the guide and System Settings side by side.
-2. Drag the dashed EucLink icon from the guide into the list.
-3. Turn EucLink on.
-
-Or click **+** below the list, press **Cmd+Shift+A** to jump to Applications, choose EucLink
-and click **Open**.
 
 ### If the switch is on but EucLink says "Turned off"
 
@@ -354,6 +356,8 @@ For push-to-talk on such a button, press, pause briefly, then talk.
 
 | Symptom | Fix |
 |---|---|
+| Nothing happens after you renamed the button in Bluetooth settings | The button still reports its own name. Open **EucLink > Button** and pick its input under "EucLink can't find the input", or rename the button back. |
+| Presses show in Activity but the target app does nothing, on macOS 27.3 or later | Turn EucLink on in **Privacy & Security > System & App Protection Override**. macOS 27.3 moved the permission to press keys there. |
 | The button fires, but the target app does nothing | The shortcut is not the app's global shortcut, or another app uses the same one. Check the target app's settings and record it again. |
 | Dot shows `GRAB` | Another app holds the button. In Karabiner-Elements > Devices, turn off Modify events for it. |
 | Dot shows `PERM`, or a step says "Turned off", after you allowed everything | The switch belongs to another copy of EucLink. Click **Reset and Try Again** in the guide, or **Reset Permissions and Relaunch** under Permissions, then allow it again. |

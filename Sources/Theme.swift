@@ -681,3 +681,22 @@ struct AppDragSource: NSViewRepresentable {
     func makeNSView(context: Context) -> AppDragSourceView { AppDragSourceView() }
     func updateNSView(_ view: AppDragSourceView, context: Context) {}
 }
+
+// MARK: - Names that differ between macOS versions
+
+/// From macOS 27.3 the permission to press keys in other apps is granted in Privacy &
+/// Security > System & App Protection Override. Earlier versions call it Accessibility.
+let keysPermissionMoved: Bool = ProcessInfo.processInfo.isOperatingSystemAtLeast(
+    OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0))
+
+/// The pane's full name, as System Settings shows it.
+let keysPermissionName = keysPermissionMoved ? "System & App Protection Override" : "Accessibility"
+
+/// A shorter name for buttons.
+let keysPermissionShort = keysPermissionMoved ? "Protection Override" : "Accessibility"
+
+/// Copies the app's location, for the + button in a System Settings privacy list.
+func copyAppLocation() {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(Bundle.main.bundlePath, forType: .string)
+}
