@@ -471,7 +471,11 @@ struct BindingCard: View {
                 Badge(text: binding.trigger.name, color: Brand.accent, symbol: "hand.point.up.left.fill")
                 Badge(text: binding.gesture.label, color: Brand.accent2, symbol: binding.gesture.symbol)
                 Image(systemName: "arrow.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.tertiary)
-                Image(systemName: binding.action.kind.symbol).foregroundStyle(.secondary)
+                if let icon = Preset.appPreset(for: binding.action)?.appIcon {
+                    Image(nsImage: icon).resizable().interpolation(.high).frame(width: 18, height: 18)
+                } else {
+                    Image(systemName: binding.action.kind.symbol).foregroundStyle(.secondary)
+                }
                 Text(binding.action.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
                 Spacer()
                 Button("Test") { testError = state.test(binding.id) }

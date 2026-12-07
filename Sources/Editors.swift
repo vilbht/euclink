@@ -72,6 +72,33 @@ enum Preset: CaseIterable, Identifiable {
         }
     }
 
+    /// Where the preset's app is installed, if it is.
+    var appURL: URL? {
+        switch self {
+        case .handy: return Preset.handyApp.map { URL(fileURLWithPath: $0) }
+        case .spokenly: return Preset.appFor("spokenly")
+        case .wisprFlow: return Preset.appFor("wispr-flow")
+        case .superwhisper: return Preset.appFor("superwhisper")
+        case .granola: return Preset.appFor("granola")
+        default: return nil
+        }
+    }
+
+    /// The app's own icon, as Finder shows it. Read from the installed app, so the project
+    /// ships no other company's artwork.
+    var appIcon: NSImage? {
+        appURL.map { NSWorkspace.shared.icon(forFile: $0.path) }
+    }
+
+    /// The preset whose app action this is, if any.
+    static func appPreset(for a: Action) -> Preset? {
+        allCases.first { $0.isAppPreset && $0.matches(a) }
+    }
+
+    private static func appFor(_ scheme: String) -> URL? {
+        URL(string: scheme + "://").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }
+    }
+
     private static func handles(_ scheme: String) -> Bool {
         guard let u = URL(string: scheme + "://") else { return false }
         return NSWorkspace.shared.urlForApplication(toOpen: u) != nil
@@ -156,12 +183,19 @@ struct PresetCard: View {
     let onTap: () -> Void
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: preset.symbol)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(selected ? Color.white : Brand.accent)
-                .frame(width: 34, height: 34)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(selected ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Brand.accent.opacity(0.12))))
+            if let icon = preset.appIcon {
+                Image(nsImage: icon)
+                    .resizable().interpolation(.high)
+                    .frame(width: 34, height: 34)
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: preset.symbol)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(selected ? Color.white : Brand.accent)
+                    .frame(width: 34, height: 34)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(selected ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Brand.accent.opacity(0.12))))
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(preset.title).font(.system(size: 13, weight: .semibold))
                 Text(preset.detail).font(.system(size: 11)).foregroundStyle(.secondary)

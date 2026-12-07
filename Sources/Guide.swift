@@ -542,7 +542,7 @@ struct GuideStepView: View {
                     PresetCard(preset: p, selected: p.matches(action)) { action = p.apply(to: action) }
                 }
             }
-            if let app = Preset.allCases.first(where: { $0.isAppPreset && $0.matches(action) }) {
+            if let app = Preset.appPreset(for: action) {
                 Callout(symbol: "checkmark.circle.fill",
                         text: app == .handy
                             ? "EucLink will run Handy's own start-and-stop command, so it needs no permission to press keys. If a tap does nothing, update Handy: older versions lack this command."
